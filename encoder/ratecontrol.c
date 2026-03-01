@@ -1063,10 +1063,16 @@ int x264_ratecontrol_new( x264_t *h )
             rc->entry_out[frame_out_number] = rce;
             rce->direct_mode = 0;
 
-            e += sscanf( p, " in:%*d out:%*d type:%c dur:%"SCNd64" cpbdur:%"SCNd64" q:%f aq:%f tex:%d mv:%d misc:%d imb:%d pmb:%d smb:%d d:%c",
+            e += sscanf( p, " in:%*d out:%*d type:%c dur:%"SCNd64" cpbdur:%"SCNd64" q:%f aq:%f tex:%d mv:%d misc:%d imb:%d pmb:%d smb:%d",
                    &pict_type, &rce->i_duration, &rce->i_cpb_duration, &qp_rc, &qp_aq, &rce->tex_bits,
                    &rce->mv_bits, &rce->misc_bits, &rce->i_count, &rce->p_count,
-                   &rce->s_count, &rce->direct_mode );
+                   &rce->s_count );
+            {
+                char *d = strstr( p, " d:" );
+                if( !d || sscanf( d, " d:%c", &rce->direct_mode ) != 1 )
+                    goto parse_error;
+                e++;
+            }
             rce->tex_bits  *= res_factor_bits;
             rce->mv_bits   *= res_factor_bits;
             rce->misc_bits *= res_factor_bits;
@@ -1855,7 +1861,7 @@ int x264_ratecontrol_end( x264_t *h, int bits, int *filler )
                           dir_avg>0 ? 's' : dir_avg<0 ? 't' : '-' )
                         : '-';
         if( fprintf( rc->p_stat_file_out,
-                 "in:%d out:%d type:%c dur:%"PRId64" cpbdur:%"PRId64" q:%.2f aq:%.2f tex:%d mv:%d misc:%d imb:%d pmb:%d smb:%d d:%c ref:",
+                 "in:%d out:%d type:%c dur:%"PRId64" cpbdur:%"PRId64" q:%.2f aq:%.2f tex:%d mv:%d misc:%d imb:%d pmb:%d smb:%d satd:%d d:%c ref:",
                  h->fenc->i_frame, h->i_frame,
                  c_type, h->fenc->i_duration,
                  h->fenc->i_cpb_duration,
@@ -1866,6 +1872,7 @@ int x264_ratecontrol_end( x264_t *h, int bits, int *filler )
                  h->stat.frame.i_mb_count_i,
                  h->stat.frame.i_mb_count_p,
                  h->stat.frame.i_mb_count_skip,
+                 rc->last_satd,
                  c_direct) < 0 )
             goto fail;
 
